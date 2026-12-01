@@ -1045,13 +1045,11 @@ function correspond(reponse, acceptees) {
 }
 
 function stockage(nom) {
-  let store = null;
+  // Magasin rouvert à CHAQUE opération : le jeton d'accès de Netlify Blobs vaut pour la requête en
+  // cours et finit par expirer (« Token expired », erreur 500 du calendrier le 01/12/2026).
   const magasin = async () => {
-    if (!store) {
-      init_main3();
-      store = main_exports.getStore({ name: nom, consistency: "strong" });
-    }
-    return store;
+    init_main3();
+    return main_exports.getStore({ name: nom, consistency: "strong" });
   };
   return {
     lire: async (cle) => (await magasin()).get(cle, { type: "json" }),

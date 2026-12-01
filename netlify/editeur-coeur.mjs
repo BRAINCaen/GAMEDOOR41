@@ -38332,13 +38332,10 @@ function creerApi({ github, stockage, env = process.env, fetchFn = fetch, identi
 
 // serveur/stockage.mjs
 async function stockageNetlify() {
-  let store = null;
+  let blobs = null;
   const magasin = async () => {
-    if (!store) {
-      const { getStore: getStore2 } = await Promise.resolve().then(() => (init_main3(), main_exports));
-      store = getStore2({ name: "editeur", consistency: "strong" });
-    }
-    return store;
+    if (!blobs) blobs = await Promise.resolve().then(() => (init_main3(), main_exports));
+    return blobs.getStore({ name: "editeur", consistency: "strong" });
   };
   return {
     async lire(cle) {
@@ -38355,8 +38352,8 @@ async function stockageNetlify() {
       await (await magasin()).delete(cle);
     },
     async lister(prefixe) {
-      const { blobs } = await (await magasin()).list({ prefix: prefixe });
-      return blobs.map((b) => b.key).sort();
+      const { blobs: blobs2 } = await (await magasin()).list({ prefix: prefixe });
+      return blobs2.map((b) => b.key).sort();
     }
   };
 }

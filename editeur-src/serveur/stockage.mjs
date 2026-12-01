@@ -16,13 +16,13 @@ export function stockageMemoire() {
 }
 
 export async function stockageNetlify() {
-  let store = null;
+  // Le magasin est rouvert à CHAQUE opération : le jeton d'accès de Netlify Blobs vaut pour la
+  // requête en cours et finit par expirer. Le garder d'une requête à l'autre (fonction restée
+  // « chaude » des heures) donnait « Token expired » et une erreur 502 (incident du 01/12/2026).
+  let blobs = null;
   const magasin = async () => {
-    if (!store) {
-      const { getStore } = await import('@netlify/blobs');
-      store = getStore({ name: 'editeur', consistency: 'strong' });
-    }
-    return store;
+    if (!blobs) blobs = await import('@netlify/blobs');
+    return blobs.getStore({ name: 'editeur', consistency: 'strong' });
   };
   return {
     async lire(cle) {

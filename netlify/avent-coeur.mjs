@@ -2016,13 +2016,10 @@ function creerMoteur({ stockage, maintenant = () => /* @__PURE__ */ new Date(), 
 
 // avent-src/stockage.mjs
 function stockageNetlify(nom) {
-  let store = null;
+  let blobs = null;
   const magasin = async () => {
-    if (!store) {
-      const { getStore: getStore2 } = await Promise.resolve().then(() => (init_main3(), main_exports));
-      store = getStore2({ name: nom, consistency: "strong" });
-    }
-    return store;
+    if (!blobs) blobs = await Promise.resolve().then(() => (init_main3(), main_exports));
+    return blobs.getStore({ name: nom, consistency: "strong" });
   };
   return {
     async lire(cle) {
@@ -2036,8 +2033,8 @@ function stockageNetlify(nom) {
       await (await magasin()).delete(cle);
     },
     async lister(prefixe) {
-      const { blobs } = await (await magasin()).list({ prefix: prefixe });
-      return blobs.map((b) => b.key).sort();
+      const { blobs: blobs2 } = await (await magasin()).list({ prefix: prefixe });
+      return blobs2.map((b) => b.key).sort();
     }
   };
 }
