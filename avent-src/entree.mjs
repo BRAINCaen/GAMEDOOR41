@@ -23,15 +23,23 @@ export function contexteDe(hote) {
   return /--gamedoor41\.netlify\.app$/i.test(hote) || /^(localhost|127\.0\.0\.1)$/i.test(hote) ? 'apercu' : 'production';
 }
 
+// L'outil de dessin n'est chargé qu'au premier dessin (et jamais par les essais).
+const dessinerImage = async (annonce, format) => (await import('./images/gagnant.mjs')).dessinerGagnant(annonce, format);
+
 const moteurs = {};
 function moteur(contexte) {
-  if (!moteurs[contexte]) moteurs[contexte] = creerMoteur({ contexte, lotsPrevus: lotsPrevus(), courrier: courrier(contexte), contact: CONTACT, stockage: stockageNetlify(contexte === 'production' ? 'avent-2026' : 'avent-2026-apercu') });
+  if (!moteurs[contexte]) moteurs[contexte] = creerMoteur({ contexte, lotsPrevus: lotsPrevus(), courrier: courrier(contexte), contact: CONTACT, dessiner: dessinerImage, stockage: stockageNetlify(contexte === 'production' ? 'avent-2026' : 'avent-2026-apercu') });
   return moteurs[contexte];
 }
 
 export async function gererAvent(req, context) {
   const contexte = contexteDe(new URL(req.url).hostname);
   return moteur(contexte).gerer(req, { ip: context && context.ip });
+}
+
+/** Image « Bravo [prénom] ! » du gagnant : GET /img/avent/gagnant-(post|story)-JJ.jpg (lue par Meta pour les réseaux). */
+export async function imageAvent(req) {
+  return moteur(contexteDe(new URL(req.url).hostname)).imageGagnant(req);
 }
 
 /** Fonction planifiée (toutes les demi-heures) : tirage de la veille dès midi, lot envoyé au gagnant,

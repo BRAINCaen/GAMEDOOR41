@@ -10,6 +10,8 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 const ICI = dirname(fileURLToPath(import.meta.url));
 const RACINE = join(ICI, '..');
 const OUTILS = join(RACINE, 'editeur-src', 'node_modules');
+// Outils de dessin de l'image du gagnant (satori, resvg, jpeg-js) : npm install dans avent-src (accord d'Allan du 02/12/2026).
+const OUTILS_IMAGES = join(ICI, 'node_modules');
 const { build } = await import(pathToFileURL(join(OUTILS, 'esbuild', 'lib', 'main.js')).href);
 
 const COEUR = join(RACINE, 'netlify', 'avent-coeur.mjs');
@@ -20,10 +22,12 @@ await build({
   platform: 'node',
   format: 'esm',
   target: 'node20',
-  nodePaths: [OUTILS],
+  nodePaths: [OUTILS_IMAGES, OUTILS],
+  loader: { '.ttf': 'binary', '.wasm': 'binary' },
   minify: false,
   legalComments: 'none',
-  banner: { js: '// Fichier construit par avent-src/construire.mjs — ne pas modifier à la main.' },
+  // `require` : certains outils de dessin en ont besoin (fichier ESM).
+  banner: { js: "// Fichier construit par avent-src/construire.mjs — ne pas modifier à la main.\nimport { createRequire as __avent_require } from 'node:module';\nconst require = __avent_require(import.meta.url);" },
   logLevel: 'warning',
 });
 const tete = '// Calendrier de l’Avent — écrit par avent-src/construire.mjs.\n';
@@ -40,4 +44,11 @@ export default async () => { await tirageDuJour(); };
 
 export const config = { schedule: '1,31 * * * *' };
 `);
-console.log('Calendrier de l’Avent construit : netlify/avent-coeur.mjs (' + Math.round(statSync(COEUR).size / 1024) + ' Ko) + 2 fonctions.');
+writeFileSync(join(RACINE, 'netlify', 'functions', 'avent-image.mjs'), tete + `// Image « Bravo [prénom] ! » du gagnant, demandée par Meta quand le robot de Synergia publie (404 avant le tirage).
+import { imageAvent } from '../avent-coeur.mjs';
+
+export default async (req) => imageAvent(req);
+
+export const config = { path: '/img/avent/gagnant-*' };
+`);
+console.log('Calendrier de l’Avent construit : netlify/avent-coeur.mjs (' + Math.round(statSync(COEUR).size / 1024) + ' Ko) + 3 fonctions.');

@@ -1,0 +1,9 @@
+{
+  "private": true,
+  "description": "Outils de fabrication du calendrier de l Avent (images du gagnant), regroupés dans netlify/avent-coeur.mjs par construire.mjs : rien à installer chez Netlify. Installés avec l accord d Allan le 02/12/2026.",
+  "devDependencies": {
+    "@resvg/resvg-wasm": "^2.6.2",
+    "jpeg-js": "^0.4.4",
+    "satori": "^0.64.3"
+  }
+}

@@ -72,7 +72,16 @@ function nettoyerPrenom(brut) {
   const p = String(brut || '').replace(/[\u0000-\u001f<>]/g, '').replace(/\s+/g, ' ').trim().slice(0, 30);
   return p.length >= 2 ? p : null;
 }
-/** Ce qu'on affiche du gagnant : le prénom et le début masqué de son adresse. */
+/** Le prénom du gagnant tel qu'il paraît sur les réseaux sociaux (légende et image) : jamais de bout d'adresse mail.
+ *  Lettres latines (accents compris), chiffres, espace, tiret, apostrophe ; majuscule au début de chaque mot
+ *  si tout a été tapé en minuscules ; sinon chaîne vide. */
+export function prenomPublic(brut) {
+  let p = String(brut || '').normalize('NFC').replace(/[^A-Za-z0-9À-ÖØ-öø-ÿĀ-žƀ-ɏ' ’.-]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 24).trim();
+  if (!/[A-Za-zÀ-ÖØ-öø-ÿĀ-žƀ-ɏ].*[A-Za-zÀ-ÖØ-öø-ÿĀ-žƀ-ɏ]/.test(p)) return '';
+  if (p === p.toLocaleLowerCase('fr-FR')) p = p.replace(/(^|[ '’-])(\p{L})/gu, (_, s, l) => s + l.toLocaleUpperCase('fr-FR'));
+  return p;
+}
+/** Ce qu'on affiche du gagnant sur le site : le prénom et le début masqué de son adresse. */
 export function etiquetteGagnant(joueur) {
   const [local, domaine] = joueur.email.split('@');
   return joueur.prenom + ' (' + local.slice(0, 2) + '•••@' + domaine.slice(0, 1) + '•••)';
@@ -131,7 +140,7 @@ const refus = (statut, code, message) => json({ erreur: code, message }, statut)
 // ---------- le moteur ----------
 // `courrier` : de quoi envoyer un mail (voir courrier.mjs), ou null : rien ne part, l'équipe écrit à la main.
 // `contact` : l'adresse de l'équipe, qui reçoit les questions et le bilan du jour.
-export function creerMoteur({ stockage, maintenant = () => new Date(), contexte = 'production', lotsPrevus = {}, courrier = null, contact = 'contact@gamedoor41.fr' }) {
+export function creerMoteur({ stockage, maintenant = () => new Date(), contexte = 'production', lotsPrevus = {}, courrier = null, contact = 'contact@gamedoor41.fr', dessiner = null }) {
   const essai = contexte !== 'production';
   let secretCache = null;
   let tiragesCache = { quand: 0, valeurs: {} };
@@ -489,11 +498,84 @@ export function creerMoteur({ stockage, maintenant = () => new Date(), contexte 
   }
 
   /** Tout ce qui se fait tout seul : tirages dus, lots envoyés, bilan du jour à l'équipe. */
+  // --- images du gagnant pour les réseaux sociaux (02/12/2026) ---
+  // Après chaque tirage, une image « Bravo [prénom] ! » (publication + story) est dessinée par `dessiner`
+  // (avent-src/images/gagnant.mjs) et gardée dans le stockage. Clé '01' à '23' : gagnant d'une porte, publié
+  // le lendemain à 12 h 15 ; clé '25' : la clôture (porte 24, grand tirage, tirage des 24 portes).
+  const VERSION_IMAGE = 1;
+  const CLES_IMAGES = [...Array(NB_PORTES - 1)].map((_, i) => pad(i + 1)).concat('25');
+  async function annonceGagnant(cle) {
+    const tir = await tirages();
+    const prevus = await lots();
+    const lotDe = (k) => (prevus[k] && prevus[k].lot) || '';
+    const prenomDe = (t) => (t && t.gagnant ? prenomPublic(t.gagnant.prenom) || null : null);
+    if (cle === '25') {
+      const t24 = tir[pad(NB_PORTES)], g = tir.grand, a = tir.assidus;
+      if (!t24 || !g || !a) return null;
+      return { fin: [
+        { titre: 'Porte ' + NB_PORTES, prenom: prenomDe(t24), lot: t24.lot || lotDe(String(NB_PORTES)) },
+        { titre: 'Grand tirage', prenom: prenomDe(g), lot: g.lot || lotDe('grand') },
+        { titre: 'Tirage des 24 portes', prenom: prenomDe(a), lot: a.lot || lotDe('assidus') },
+      ] };
+    }
+    const t = tir[cle], j = Number(cle);
+    if (!t || !t.gagnant) return null;
+    return { jour: j, prenom: prenomDe(t), lot: t.lot || lotDe(String(j)), participants: t.participants || 0, demain: j < NB_PORTES ? { jour: j + 1, lot: lotDe(String(j + 1)) } : null };
+  }
+  const signatureImage = (annonce) => hacher(VERSION_IMAGE + '|' + JSON.stringify(annonce)).slice(0, 12);
+  async function indexImages() { return (await stockage.lire('images/index')) || {}; }
+  async function assurerImage(cle, format, annonce) {
+    const sig = signatureImage(annonce);
+    const k = 'images/gagnant-' + format + '-' + cle + '-' + sig;
+    let lu = await stockage.lire(k);
+    if (!lu) {
+      const jpeg = await dessiner(annonce, format);
+      lu = { jpeg: Buffer.from(jpeg).toString('base64'), le: maintenant().toISOString() };
+      await stockage.ecrire(k, lu);
+    }
+    const idx = await indexImages();
+    if (idx[format + '-' + cle] !== sig) { idx[format + '-' + cle] = sig; await stockage.ecrire('images/index', idx); }
+    return { sig, jpeg: Buffer.from(lu.jpeg, 'base64') };
+  }
+  /** Dessine les images des tirages faits qui n'en ont pas encore (fonction planifiée, juste après le tirage). */
+  async function preparerImages() {
+    if (!dessiner) return 0;
+    let n = 0;
+    const idx = await indexImages();
+    for (const cle of CLES_IMAGES) {
+      const annonce = await annonceGagnant(cle);
+      if (!annonce) continue;
+      const sig = signatureImage(annonce);
+      for (const format of ['post', 'story']) {
+        if (idx[format + '-' + cle] === sig) continue;
+        try { await assurerImage(cle, format, annonce); n++; } catch (e) { console.error('[avent] image du gagnant impossible (' + format + ' ' + cle + ') :', e && e.stack ? e.stack : e); }
+      }
+    }
+    return n;
+  }
+  /** GET /img/avent/gagnant-(post|story)-JJ.jpg : l'image du gagnant (404 tant que le tirage n'est pas fait). */
+  async function imageGagnant(req) {
+    const url = new URL(req.url);
+    const m = /^\/img\/avent\/gagnant-(post|story)-(\d\d)\.jpg$/.exec(url.pathname);
+    const absente = () => new Response('Introuvable.', { status: 404, headers: { 'content-type': 'text/plain; charset=utf-8', 'cache-control': 'no-store' } });
+    try {
+      if (!m || !dessiner || !CLES_IMAGES.includes(m[2])) return absente();
+      const annonce = await annonceGagnant(m[2]);
+      if (!annonce) return absente();
+      const { jpeg } = await assurerImage(m[2], m[1], annonce);
+      return new Response(jpeg, { headers: { 'content-type': 'image/jpeg', 'content-length': String(jpeg.length), 'cache-control': 'public, max-age=300' } });
+    } catch (e) {
+      console.error('[avent] image du gagnant :', e && e.stack ? e.stack : e);
+      return new Response('Erreur.', { status: 500, headers: { 'content-type': 'text/plain; charset=utf-8', 'cache-control': 'no-store' } });
+    }
+  }
+
   async function automate(quand, origine) {
     if (quand.cal < 1 || quand.cal > 60) return { tirages: 0, envoyes: 0, echecs: 0, rapport: false }; // hors décembre : rien à faire
     const n = await assurerTirages(quand);
     await assurerPasDePerdant(quand);
     const l = await livrer(origine);
+    try { const images = await preparerImages(); if (images) console.log('[avent] images du gagnant dessinées : ' + images); } catch (e) { console.error('[avent] images du gagnant :', e && e.message); }
     const b = await rapport(quand, origine);
     return { tirages: n, envoyes: l.envoyes, echecs: l.echecs, rapport: b };
   }
@@ -633,15 +715,32 @@ export function creerMoteur({ stockage, maintenant = () => new Date(), contexte 
     const tir = await tirages();
     const prevus = await lots();
     const lotDe = (k) => (prevus[k] && prevus[k].lot) || '';
-    const gagne = (k, jour) => { const t = tir[k]; return t ? { jour, gagnant: t.gagnant ? t.gagnant.etiquette : null, lot: t.lot || lotDe(cleLot(k)) } : null; };
+    // Sur les réseaux : le prénom seul, jamais le début de l'adresse mail.
+    const gagne = (k, jour) => { const t = tir[k]; return t ? { jour, gagnant: t.gagnant ? prenomPublic(t.gagnant.prenom) || t.gagnant.prenom : null, lot: t.lot || lotDe(cleLot(k)) } : null; };
+    // Image du gagnant prête (dessinée juste après le tirage) ? Sinon la publication attend, au plus jusqu'à 14 h 15 :
+    // passé cette heure, elle part avec le visuel habituel du jour (la légende annonce quand même le gagnant).
+    const idx = dessiner ? await indexImages() : {};
+    const imageGagnantDe = async (cle, format) => { const a = await annonceGagnant(cle); if (!a) return null; const sig = signatureImage(a); return idx[format + '-' + cle] === sig ? origine + '/img/avent/gagnant-' + format + '-' + cle + '.jpg?v=' + sig : null; };
+    const tard = (jour) => maintenant().getTime() >= Date.parse(quandParis(ANNEE, jour, 14, 15));
     const image = (nom) => origine + '/img/avent/' + nom + '.jpg';
     const reseaux = ['instagram', 'facebook'];
     const publications = [];
     for (let j = 1; j <= NB_PORTES; j++) {
       publications.push({ id: 'avent' + ANNEE + '-story-' + pad(j), jour: j, format: 'story', reseaux, quand: quandParis(ANNEE, j, 8, 0), image: image('story-' + pad(j)), texte: 'Porte ' + j + ' du calendrier de l’Avent : à gagner aujourd’hui, ' + lotDe(j) + '.' + (j === NB_PORTES ? ' Et en plus, le gros lot du grand tirage : ' + GROS_LOT + '.' : ''), pret: true });
-      publications.push({ id: 'avent' + ANNEE + '-post-' + pad(j), jour: j, format: 'post', reseaux, quand: quandParis(ANNEE, j, 12, 15), image: image('post-' + pad(j)), texte: legendeJour({ jour: j, lot: lotDe(j), veille: j > 1 ? gagne(pad(j - 1), j - 1) : null }), pret: j === 1 /* RETENU le 02/12 : visuel du gagnant en cours */ });
+      const veille = j > 1 ? gagne(pad(j - 1), j - 1) : null;
+      let imagePost = image('post-' + pad(j)), pretPost = j === 1 || !!veille;
+      if (veille && veille.gagnant) {
+        const ip = await imageGagnantDe(pad(j - 1), 'post');
+        if (ip) imagePost = ip; else if (dessiner && !tard(j)) pretPost = false;
+        const is = await imageGagnantDe(pad(j - 1), 'story');
+        if (is) publications.push({ id: 'avent' + ANNEE + '-gagnant-' + pad(j), jour: j, format: 'story', reseaux, quand: quandParis(ANNEE, j, 12, 15), image: is, texte: 'Tirage de la porte ' + (j - 1) + ' : bravo ' + veille.gagnant + ', qui remporte ' + veille.lot + '.', pret: true });
+      }
+      publications.push({ id: 'avent' + ANNEE + '-post-' + pad(j), jour: j, format: 'post', reseaux, quand: quandParis(ANNEE, j, 12, 15), image: imagePost, texte: legendeJour({ jour: j, lot: lotDe(j), veille }), pret: pretPost });
     }
-    publications.push({ id: 'avent' + ANNEE + '-post-25', jour: 25, format: 'post', reseaux, quand: quandParis(ANNEE, 25, 12, 15), image: image('post-25'), texte: legendeFin({ veille: gagne(pad(NB_PORTES), NB_PORTES), grand: gagne('grand'), assidus: gagne('assidus') }), pret: !!(tir[pad(NB_PORTES)] && tir.grand && tir.assidus) });
+    const finFaite = !!(tir[pad(NB_PORTES)] && tir.grand && tir.assidus);
+    const ip25 = finFaite ? await imageGagnantDe('25', 'post') : null, is25 = finFaite ? await imageGagnantDe('25', 'story') : null;
+    if (is25) publications.push({ id: 'avent' + ANNEE + '-gagnant-25', jour: 25, format: 'story', reseaux, quand: quandParis(ANNEE, 25, 12, 15), image: is25, texte: 'Les grands gagnants du calendrier de l’Avent GAMEDOOR·41.', pret: true });
+    publications.push({ id: 'avent' + ANNEE + '-post-25', jour: 25, format: 'post', reseaux, quand: quandParis(ANNEE, 25, 12, 15), image: ip25 || image('post-25'), texte: legendeFin({ veille: gagne(pad(NB_PORTES), NB_PORTES), grand: gagne('grand'), assidus: gagne('assidus') }), pret: finFaite && (!!ip25 || !dessiner || tard(25)) });
     return json({ cal: quand.cal, essai, maintenant: maintenant().toISOString(), publications });
   }
 
@@ -799,5 +898,5 @@ export function creerMoteur({ stockage, maintenant = () => new Date(), contexte 
     }
   }
 
-  return { gerer, assurerTirages, livrer, automate, quandReel: () => { const p = parisDe(maintenant()); return { cal: jourCalendrier(p), heure: p.heure, simule: false }; } };
+  return { gerer, imageGagnant, preparerImages, assurerTirages, livrer, automate, quandReel: () => { const p = parisDe(maintenant()); return { cal: jourCalendrier(p), heure: p.heure, simule: false }; } };
 }

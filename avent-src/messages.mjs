@@ -126,9 +126,11 @@ export const GROS_LOT = 'une session d’escape game complète pour toute votre 
 
 /** Légende de la publication du jour (12 h 15) : le lot du jour + le gagnant de la veille. */
 export function legendeJour({ jour, lot, veille }) {
-  const l = ['🎄 Porte ' + jour + ' du calendrier de l’Avent GAMEDOOR·41', '🎁 À gagner aujourd’hui : ' + lot + fin(lot, '.'), 'Un défi d’une minute, une seule réponse, et vous êtes dans le tirage au sort de demain midi. Bonne ou mauvaise réponse, tout le monde a sa chance. Et pas de perdant : le 25 décembre, chaque joueur qui n’a rien gagné reçoit 1 place de quiz pour 1 joueur.'];
+  const l = [];
+  // Le gagnant de la veille en PREMIER : c'est la ligne visible avant « plus » sur Instagram.
+  if (veille && veille.gagnant) l.push('🏆 Tirage de la porte ' + veille.jour + ' : bravo ' + veille.gagnant + ', qui remporte ' + veille.lot + fin(veille.lot, ' !'));
+  l.push('🎄 Porte ' + jour + ' du calendrier de l’Avent GAMEDOOR·41', '🎁 À gagner aujourd’hui : ' + lot + fin(lot, '.'), 'Un défi d’une minute, une seule réponse, et vous êtes dans le tirage au sort de demain midi. Bonne ou mauvaise réponse, tout le monde a sa chance. Et pas de perdant : le 25 décembre, chaque joueur qui n’a rien gagné reçoit 1 place de quiz pour 1 joueur.');
   if (jour === 24) l.push('🔐 Et en plus, le gros lot : ' + GROS_LOT + ', tirée au sort demain midi parmi tous les tickets du mois. Dernière porte, dernière chance d’ajouter des tickets !');
-  if (veille && veille.gagnant) l.push('🏆 Porte ' + veille.jour + ' : bravo à ' + veille.gagnant + ', qui remporte ' + veille.lot + fin(veille.lot, ' !'));
   l.push('👉 Pour jouer : ' + LIEN + ' (lien dans notre bio). Jeu gratuit, jusqu’au 24 décembre.');
   l.push(MOTS);
   return l.join('\n\n');

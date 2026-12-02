@@ -12,11 +12,11 @@ const SITE = 'https://gamedoor41.fr';
 const CODE = 'un-code-assez-long';
 const bonne = (d) => (d.type === 'qcm' ? d.bonne : d.code);
 
-async function monde({ contexte = 'production', date = '2026-12-04T13:00:00+01:00', avecCourrier = true, codes = { quiz: 'QUIZ-AAA1\nQUIZ-AAA2\nQUIZ-AAA3', escape: 'ESC-BBB1', session: 'SES-CCC1' } } = {}) {
+async function monde({ contexte = 'production', date = '2026-12-04T13:00:00+01:00', avecCourrier = true, codes = { quiz: 'QUIZ-AAA1\nQUIZ-AAA2\nQUIZ-AAA3', escape: 'ESC-BBB1', session: 'SES-CCC1' }, dessiner = null } = {}) {
   const horloge = { t: new Date(date) };
   const stockage = stockageMemoire();
   const courrier = avecCourrier ? courrierMemoire() : null;
-  const moteur = creerMoteur({ stockage, contexte, maintenant: () => horloge.t, lotsPrevus: lotsPrevus(), courrier, contact: 'equipe@exemple.fr' });
+  const moteur = creerMoteur({ stockage, contexte, maintenant: () => horloge.t, lotsPrevus: lotsPrevus(), courrier, contact: 'equipe@exemple.fr', dessiner });
   const defis = defisDEssai();
   await stockage.ecrire('config/defis', defis);
   const appel = async (methode, chemin, { corps, code, ip = '1.1.1.1' } = {}) => {
@@ -324,8 +324,10 @@ test('réseaux sociaux : le fil des publications suit le jeu', async () => {
   f = (await m.appel('GET', 'annonces')).corps;
   const p5 = pub('avent2026-post-05');
   assert.equal(p5.pret, true); assert.equal(p5.quand, '2026-12-05T12:15:00+01:00'); assert.equal(p5.image, SITE + '/img/avent/post-05.jpg');
-  assert.match(p5.texte, /^🎄 Porte 5 du calendrier de l’Avent GAMEDOOR·41/);
-  assert.match(p5.texte, /🏆 Porte 4 : bravo à Joueur1 \(jo•••@e•••\), qui remporte 1 place de quiz pour 1 joueur \+ le jeu Black Stories !/);
+  // le gagnant d'abord (visible avant « plus » sur Instagram), avec son prénom seul : jamais de bout d'adresse
+  assert.match(p5.texte, /^🏆 Tirage de la porte 4 : bravo Joueur1, qui remporte 1 place de quiz pour 1 joueur \+ le jeu Black Stories !/);
+  assert.match(p5.texte, /\n\n🎄 Porte 5 du calendrier de l’Avent GAMEDOOR·41/);
+  assert.doesNotMatch(p5.texte, /•••|@/);
   m.a('2026-12-24T12:16:00+01:00'); f = (await m.appel('GET', 'annonces')).corps;
   assert.match(pub('avent2026-post-24').texte, /🔐 Et en plus, le gros lot : une session d’escape game complète pour toute votre équipe \(2 à 6 joueurs, salle au choix\), tirée au sort demain midi/);
   assert.match(pub('avent2026-story-24').texte, /à gagner aujourd’hui, 1 place d’escape game pour 1 joueur \+ la DeLorean radio-commandée\. Et en plus, le gros lot du grand tirage/);
@@ -340,4 +342,51 @@ test('réseaux sociaux : le fil des publications suit le jeu', async () => {
   f = (await m.appel('GET', 'annonces')).corps;
   assert.equal(pub('avent2026-post-06').pret, true);
   assert.doesNotMatch(pub('avent2026-post-06').texte, /bravo/i);
+});
+
+test('réseaux sociaux : image « Bravo [prénom] » dessinée après le tirage, publication + story du gagnant à 12 h 15', async () => {
+  const dessins = [];
+  const dessiner = async (annonce, format) => { dessins.push({ annonce, format }); return Buffer.from('JPEG-' + format + '-' + annonce.prenom); };
+  const m = await monde({ date: '2026-12-04T10:00:00+01:00', dessiner });
+  await m.jouer(1, 4); await m.jouer(2, 4);
+  assert.equal((await m.moteur.imageGagnant(new Request(SITE + '/img/avent/gagnant-post-04.jpg'))).status, 404, 'rien avant le tirage');
+  m.a('2026-12-05T12:01:00+01:00'); await m.passer(); // tirage, mail, images
+  assert.deepEqual(dessins.map((d) => d.format).sort(), ['post', 'story']);
+  const a = dessins[0].annonce;
+  assert.equal(a.jour, 4); assert.match(a.prenom, /^Joueur[12]$/); assert.equal(a.participants, 2);
+  assert.equal(a.lot, '1 place de quiz pour 1 joueur + le jeu Black Stories');
+  assert.deepEqual(a.demain, { jour: 5, lot: '1 place de quiz pour 1 joueur' });
+  m.a('2026-12-05T12:16:00+01:00');
+  const f = (await m.appel('GET', 'annonces')).corps;
+  const pub = (id) => f.publications.find((p) => p.id === id);
+  const p5 = pub('avent2026-post-05');
+  assert.equal(p5.pret, true);
+  assert.match(p5.image, /^https:\/\/gamedoor41\.fr\/img\/avent\/gagnant-post-04\.jpg\?v=[0-9a-f]{12}$/);
+  assert.match(p5.texte, new RegExp('^🏆 Tirage de la porte 4 : bravo ' + a.prenom + ', qui remporte'));
+  const g5 = pub('avent2026-gagnant-05');
+  assert.equal(g5.format, 'story'); assert.equal(g5.jour, 5); assert.equal(g5.quand, '2026-12-05T12:15:00+01:00'); assert.equal(g5.pret, true);
+  assert.match(g5.image, /^https:\/\/gamedoor41\.fr\/img\/avent\/gagnant-story-04\.jpg\?v=[0-9a-f]{12}$/);
+  assert.doesNotMatch(JSON.stringify(f), /•••|exemple\.fr/, 'jamais de bout d’adresse dans le fil public');
+  // l'image se lit à son adresse, sans être redessinée
+  const r = await m.moteur.imageGagnant(new Request(SITE + '/img/avent/gagnant-post-04.jpg?v=x'));
+  assert.equal(r.status, 200); assert.equal(r.headers.get('content-type'), 'image/jpeg');
+  assert.equal(Buffer.from(await r.arrayBuffer()).toString(), 'JPEG-post-' + a.prenom);
+  assert.equal(dessins.length, 2);
+  for (const u of ['gagnant-post-05.jpg', 'gagnant-post-24.jpg', 'gagnant-carre-04.jpg', 'gagnant-post-4.jpg']) assert.equal((await m.moteur.imageGagnant(new Request(SITE + '/img/avent/' + u))).status, 404, u);
+});
+
+test('image du gagnant impossible : la publication attend, puis part à 14 h 15 avec le visuel du jour', async () => {
+  const dessiner = async () => { throw new Error('panne de dessin'); };
+  const m = await monde({ date: '2026-12-04T10:00:00+01:00', dessiner });
+  await m.jouer(1, 4);
+  m.a('2026-12-05T12:01:00+01:00'); await m.passer();
+  m.a('2026-12-05T12:16:00+01:00');
+  let f = (await m.appel('GET', 'annonces')).corps;
+  assert.equal(f.publications.find((p) => p.id === 'avent2026-post-05').pret, false, 'on attend l’image');
+  assert.equal(f.publications.find((p) => p.id === 'avent2026-gagnant-05'), undefined);
+  m.a('2026-12-05T14:16:00+01:00');
+  f = (await m.appel('GET', 'annonces')).corps;
+  const p5 = f.publications.find((p) => p.id === 'avent2026-post-05');
+  assert.equal(p5.pret, true); assert.equal(p5.image, SITE + '/img/avent/post-05.jpg');
+  assert.match(p5.texte, /^🏆 Tirage de la porte 4 : bravo Joueur1/);
 });
