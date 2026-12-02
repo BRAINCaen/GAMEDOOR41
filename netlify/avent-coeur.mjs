@@ -1810,7 +1810,17 @@ function creerMoteur({ stockage, maintenant = () => /* @__PURE__ */ new Date(), 
     const publications = [];
     for (let j = 1; j <= NB_PORTES; j++) {
       publications.push({ id: "avent" + ANNEE + "-story-" + pad2(j), jour: j, format: "story", reseaux, quand: quandParis(ANNEE, j, 8, 0), image: image("story-" + pad2(j)), texte: "Porte " + j + " du calendrier de l\u2019Avent : \xE0 gagner aujourd\u2019hui, " + lotDe(j) + "." + (j === NB_PORTES ? " Et en plus, le gros lot du grand tirage : " + GROS_LOT + "." : ""), pret: true });
-      publications.push({ id: "avent" + ANNEE + "-post-" + pad2(j), jour: j, format: "post", reseaux, quand: quandParis(ANNEE, j, 12, 15), image: image("post-" + pad2(j)), texte: legendeJour({ jour: j, lot: lotDe(j), veille: j > 1 ? gagne(pad2(j - 1), j - 1) : null }), pret: j === 1 || !!tir[pad2(j - 1)] });
+      publications.push({
+        id: "avent" + ANNEE + "-post-" + pad2(j),
+        jour: j,
+        format: "post",
+        reseaux,
+        quand: quandParis(ANNEE, j, 12, 15),
+        image: image("post-" + pad2(j)),
+        texte: legendeJour({ jour: j, lot: lotDe(j), veille: j > 1 ? gagne(pad2(j - 1), j - 1) : null }),
+        pret: j === 1
+        /* RETENU le 02/12 : visuel du gagnant en cours */
+      });
     }
     publications.push({ id: "avent" + ANNEE + "-post-25", jour: 25, format: "post", reseaux, quand: quandParis(ANNEE, 25, 12, 15), image: image("post-25"), texte: legendeFin({ veille: gagne(pad2(NB_PORTES), NB_PORTES), grand: gagne("grand"), assidus: gagne("assidus") }), pret: !!(tir[pad2(NB_PORTES)] && tir.grand && tir.assidus) });
     return json({ cal: quand.cal, essai, maintenant: maintenant().toISOString(), publications });
