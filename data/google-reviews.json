@@ -1,13 +1,44 @@
 {
-  "updatedAt": "2026-12-08T08:11:49.675Z",
+  "updatedAt": "2026-12-09T06:46:50.640Z",
   "placeId": "ChIJD_Yw80FoCkgRiwEBVG0aGK8",
   "name": "GAMEDOOR·41",
   "rating": 4.9,
   "reviewCount": 2341,
   "source": "Google Places API (New) — Text Search",
-  "poolSize": 48,
-  "googleAdded": 0,
+  "poolSize": 51,
+  "googleAdded": 3,
   "reviews": [
+    {
+      "author": "Clément B.",
+      "rating": 5,
+      "text": "Nous avons fait l'escape game \"Garde à vue\" et avons pris beaucoup de plaisir à en sortir. Le gros + c'est la mise en situation dès l'entrée. Les énigmes sont ni trop faciles, ni trop difficiles. Nous étions 4 et avons réussi à sortir dans les temps. Un bon moment, merci ! Nous reviendrons en 2027 pour faire une autre salle.",
+      "date": "2026-11-30",
+      "source": "google",
+      "themes": [
+        "garde-a-vue"
+      ],
+      "context": ""
+    },
+    {
+      "author": "Dinette",
+      "rating": 5,
+      "text": "Quizz room. Super sympa et fun. Le jeune homme qui nous a accueilli est très sympa et très drôle, ce qui nous met tt de suite dans une bonne ambiance. Le jeu est très bien expliqué et la salle est sympa et fonctionne bien ! Trop sympa de pouvoir chanter, hurler et rire aussi fort que l'on souhaite dans la salle insonorisée. J'y reviendrai cest sûr !",
+      "date": "2026-11-29",
+      "source": "google",
+      "themes": [],
+      "context": ""
+    },
+    {
+      "author": "Juliette L.",
+      "rating": 5,
+      "text": "Nous avons fait à 2 l’escale game garde à vue, très très bonne expérience avec RED qui joue le jeu à fond avec différents personnages. Je conseil fortement pour rigoler, passer un bon moment et trouver le coupable. A 2 deux c’est faisable nous étions à la dernière énigme quand le temps a était écoulé. Merci à RED pour cette immersion 100% validé !",
+      "date": "2026-11-29",
+      "source": "google",
+      "themes": [
+        "garde-a-vue"
+      ],
+      "context": ""
+    },
     {
       "author": "Audrey M.",
       "rating": 4,
