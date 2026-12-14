@@ -1,13 +1,24 @@
 {
-  "updatedAt": "2026-12-13T09:59:19.724Z",
+  "updatedAt": "2026-12-14T09:59:44.351Z",
   "placeId": "ChIJD_Yw80FoCkgRiwEBVG0aGK8",
   "name": "GAMEDOOR·41",
   "rating": 4.9,
-  "reviewCount": 2345,
+  "reviewCount": 2347,
   "source": "Google Places API (New) — Text Search",
-  "poolSize": 51,
-  "googleAdded": 0,
+  "poolSize": 52,
+  "googleAdded": 1,
   "reviews": [
+    {
+      "author": "Guillaume F.",
+      "rating": 5,
+      "text": "Une excellente expérience che Gamedoor 41. Nous avons fait l'escape game \"back to the 80's\" avec deux enfants assez jeunes, et le niveau de difficulté était bien dosé. Un super scénario pour les familles. Mention spéciale pour notre game master qui a vraiment été au top aussi bien pendant la partie qu'en dehors.",
+      "date": "2026-12-11",
+      "source": "google",
+      "themes": [
+        "back-to-80s"
+      ],
+      "context": ""
+    },
     {
       "author": "Clément B.",
       "rating": 5,
