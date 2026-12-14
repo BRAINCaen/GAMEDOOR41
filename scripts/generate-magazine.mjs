@@ -68,7 +68,7 @@ const articles = [
 
 <h2>Conseils pour réussir votre escape game</h2>
 <h3>Avant la partie</h3>
-<p>Arrivez 5 minutes avant, écoutez le briefing attentivement, évitez les recherches en ligne sur le scénario (gâchage assuré). Venez reposé·e et concentré·e.</p>
+<p>Arrivez à l'heure pile (nous n'ouvrons pas la porte avant), écoutez le briefing attentivement, évitez les recherches en ligne sur le scénario (gâchage assuré). Venez reposé·e et concentré·e.</p>
 
 <h3>Erreurs fréquentes à éviter</h3>
 <ul>
