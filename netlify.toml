@@ -592,6 +592,12 @@
     X-XSS-Protection = "1; mode=block"
     X-Content-Type-Options = "nosniff"
     Referrer-Policy = "strict-origin-when-cross-origin"
+    # Ajoutés le 17/12/2026 (audit du cockpit SEO). Volontairement minimaux :
+    #  - aucune règle sur les scripts, les styles ni les cadres intégrés, pour ne
+    #    gêner ni la réservation (cadre du Hub, paiement), ni l'éditeur, ni GA4 ;
+    #  - « payment » n'est PAS dans Permissions-Policy : le cadre de /reserver/ en a besoin.
+    Permissions-Policy = "camera=(), microphone=(), geolocation=(), usb=(), bluetooth=(), serial=(), hid=(), midi=()"
+    Content-Security-Policy = "upgrade-insecure-requests; object-src 'none'; base-uri 'self'; frame-ancestors 'none'"
 
 # NOTE : pas de X-Robots-Tag global ici.
 # Le header `for = "/*"` s'applique à TOUS les hostnames et bloquait
