@@ -1,13 +1,22 @@
 {
-  "updatedAt": "2026-12-24T02:41:28.873Z",
+  "updatedAt": "2026-12-24T03:14:44.653Z",
   "placeId": "ChIJD_Yw80FoCkgRiwEBVG0aGK8",
   "name": "GAMEDOOR·41",
   "rating": 4.9,
   "reviewCount": 2359,
   "source": "Google Places API (New) — Text Search",
-  "poolSize": 53,
-  "googleAdded": 0,
+  "poolSize": 54,
+  "googleAdded": 1,
   "reviews": [
+    {
+      "author": "Julie L.",
+      "rating": 5,
+      "text": "Nous avons fait l'escape game psychatric, des l'entree dans le lieu nous avons été accueillis par les occupants et mis dans l'ambiance. Le son, les lumières, les bruits... c'était génial j'avoue j'ai eu un peu peur. Louloute a su nous guider durant la session, nous étions 6 personnes et avons passé un super moment",
+      "date": "2026-12-20",
+      "source": "google",
+      "themes": [],
+      "context": ""
+    },
     {
       "author": "Yoann",
       "rating": 5,
